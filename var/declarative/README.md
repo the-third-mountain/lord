@@ -13,3 +13,5 @@ Downloads, listings, and uploads fetch and fast-forward managed Git checkouts. A
 `@` runs a command from `PATH` in the selected provider directory and defaults to `ls`. Use `@ cat FILE`, `@ cd [DIR]` with the Bash integration, or `@ chroot [COMMAND ...]` with the system's chroot privileges. Opening, shell commands and completion use the local checkout so they work offline.
 
 Set `UN_SYNC` in the shell to an executable to replace listing and transfers. It receives the action (`list`, `dn` or `up`), the absolute working directory, the absolute provider directory, and all entry arguments. For `list`, print one entry per line. The backend controls its own storage, sync and history.
+
+`un`, `dn`, and `up` accept `-h` and `--help` for usage and examples. `un install-man [MANPATH-DIR]` installs the three section 1 manual pages.

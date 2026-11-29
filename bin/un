@@ -12,26 +12,99 @@ from contextlib import contextmanager
 from filecmp import cmp
 
 
-HELP = """usage: un [-C DIR] [list | NAME [ARG ...]]
-       un [-C DIR] run NAME [ARG ...]
-       un [-C DIR] show [NAME]
-       un [-C DIR] new [DIR]
-       un [-C DIR] providers | open [PROVIDER] | switch PROVIDER | close
-       un [-C DIR] {dn | up} [NAME ...]
-       dn [NAME ...] | up [NAME ...]
-       o [PROVIDER] | @ [COMMAND [ARG ...]]
-       un clone REPO [BRANCH] DIR
-       un export REPO REF DIR
-       un path [PATHLIST]
-       un completion | install-man [MANPATH-DIR]
+HELP = """usage: un [-C DIR] [COMMAND [ARG ...]]
+       un -h | --help
+
+Explore and exchange files with provider directories and run PATH extensions.
+
+Options
+  -C DIR                   Start in DIR before running the command.
+  -h, --help               Show this help.
+
+Commands
+  list                     List executable un-NAME extensions on PATH (default).
+  NAME [ARG ...]           Run un-NAME from PATH for an unrecognized command.
+  run NAME [ARG ...]       Run un-NAME even if NAME is a built-in.
+  show [NAME]              Show the executable path for NAME or all extensions.
+  new [DIR]                Create DIR and its parents (alias nu).
+  providers                List provider roots that match this directory.
+  open [PROVIDER]          Link a provider tree at ... (alias o).
+  switch PROVIDER          Change the ... link to a different provider.
+  close                    Remove the ... link.
+  dn [--cached | [--] NAME ...]
+                           List provider entries or copy the named entries down.
+  up [--] [NAME ...]       Update existing provider entries or publish by name.
+  @ [COMMAND [ARG ...]]    Run a command inside the provider (default ls).
+  clone REPO [BRANCH] DIR  Make an editable Git-backed provider checkout.
+  export REPO REF DIR      Export a Git revision to a plain provider tree.
+  path [PATHLIST]          Print the effective UNPATH or save a default for it.
+  completion               Print Bash completion and the @ cd function.
+  install-man [MANPATH-DIR]
+                           Install the un(1), dn(1), and up(1) manual pages.
+
+Providers
+  Set UNPATH to a colon-separated list of provider directories. Set UNROOT
+  to match the current directory's relative path within those roots. With
+  UNROOT unset, each provider root maps directly to the current directory.
+  Transfers and @ use the ... link first, then the current managed Git
+  checkout, then the first matching root in UNPATH.
+
+Examples
+  un open                 Open the first matching provider.
+  dn                      List its entries.
+  dn README               Copy README into the current directory.
+  up README               Publish your changes to README.
+
+See dn --help and up --help for transfer options. After un install-man,
+read man un, man dn, and man up.
 """
 
 TRANSFER_HELP = {
-    "dn": (
-        "usage: dn [--cached | [--] NAME ...]\nList provider entries, or copy the named entries down.\n"
-        "In Bash, load Tab completion with: source <(un completion)"
-    ),
-    "up": "usage: up [--] [NAME ...]\nUpdate entries already in the provider, or send the named entries up.",
+    "dn": """usage: dn [--] [NAME ...]
+       dn --cached
+       dn -h | --help
+
+With no names, list the selected provider's entries, one per line.
+With names, copy those files or directories into the current directory.
+The default backend can overwrite matching local files, keeps files missing
+from the provider, and refreshes managed Git providers before use.
+
+Options
+  --cached     List the local provider checkout without fetching from Git.
+  --           Treat the remaining arguments as entry names, including -NAME.
+  -h, --help   Show this help.
+
+Examples
+  dn                 List entries.
+  dn README lib      Copy README and the lib directory.
+  dn -- -notes       Copy a file named -notes.
+
+Select a provider with un open or set UNPATH. Use un -C DIR dn to run from
+another directory. Load Bash Tab completion with source <(un completion).
+See man dn for provider selection and details.
+""",
+    "up": """usage: up [--] [NAME ...]
+       up -h | --help
+
+With no names, update paths that already exist in the selected provider.
+For Git providers, this mode is limited to tracked paths. With names,
+publish the specified files or whole directories, including new entries.
+With the default backend, up fetches, commits, and pushes selected changes
+to the upstream Git branch. Run up inside a managed checkout to publish
+edits made directly there.
+
+Options
+  --           Treat the remaining arguments as entry names, including -NAME.
+  -h, --help   Show this help.
+
+Examples
+  up                 Update existing provider paths.
+  up README lib      Publish README and the lib directory.
+  up -- -notes       Publish a file named -notes.
+
+Select a provider with un open or set UNPATH. Use un -C DIR up to run from
+another directory. See man up for provider selection and Git behavior.
+""",
 }
 RESERVED = {".git", "..."}
 
@@ -99,37 +172,69 @@ complete -F _un un
 complete -F _dn dn
 '''
 
-MAN = r'''.TH UN 1
+UN_MAN = r'''.TH UN 1
 .SH NAME
-un, dn, up, o, @ \- explore and exchange files with provider directories
+un, o, @ \- explore provider directories and run extensions
 .SH SYNOPSIS
 .B un
-.RI [ \-C\ dir ]
-.RI [ command\  [ arg ...]]
+.RB [ \-C
+.IR dir ]
+.RI [ command " [" arg " ...]]"
 .br
-.B dn
-.RI [ name\  ...]
-.br
-.B up
-.RI [ name\  ...]
+.B un
+.B \-h | \-\-help
 .br
 .B o
 .RI [ provider ]
 .br
 .B @
-.RI [ command\  [ arg ...]]
+.RI [ command " [" arg " ...]]"
 .SH DESCRIPTION
-Use ordinary Makefiles for fixed actions. Put commands that accept arguments
-on PATH as executables named un-name, then run them with
-.BR "un name [arg ...]" .
-An English program can use the shebang
-.B "#!/usr/bin/env LD"
-when LD is on PATH.
+Use
+.B un
+to select a provider directory, exchange files with it, or run an extension.
+Provider directories can be ordinary local trees or managed Git checkouts.
 .PP
-Each provider is a directory tree. Set
+Put extensions on
+.B PATH
+as executables named
+.BI un\- name .
+Built-in commands take precedence. Use
+.B un run
+to invoke an extension by name regardless of built-ins.
+Use ordinary Makefiles for fixed actions. An English extension can use the shebang
+.B "#!/usr/bin/env LD"
+when
+.B LD
+is on
+.BR PATH .
+.SH OPTIONS
+.TP
+.BI \-C " dir"
+Change to
+.I dir
+before running the command.
+.TP
+.BR \-h ", " \-\-help
+Print a command summary and examples.
+.SH PROVIDER SELECTION
+Set
+.B UNPATH
+to a colon-separated list of provider roots.
+Set
 .B UNROOT
-to match subdirectories against the same relative path in each provider.
-With UNROOT unset, each provider maps directly to the current directory.
+to map the current directory to the same relative path under each root.
+With
+.B UNROOT
+unset, each provider root maps directly to the current directory.
+.PP
+Transfers and
+.B @
+use the directory pointed to by the open
+.B ...
+symlink first. They then look for a managed checkout containing the current
+directory, and finally use the first matching directory on
+.BR UNPATH .
 .SH COMMANDS
 .TP
 .B list
@@ -138,7 +243,7 @@ List executable un-name extensions on PATH. This is the default.
 .BI "run " "name [arg ...]"
 Run a PATH extension, including one that shares a built-in name.
 .TP
-.BI "show [" "name" ]"
+.BI "show [" name ]
 Print the executable selected for a command, or all extensions and their
 paths if no name is given.
 .TP
@@ -162,19 +267,16 @@ Point ... at a different provider's directory.
 .B close
 Remove the ... symlink. The name ... is reserved for this link.
 .TP
-.BI "dn [" "name ...]"
+.BI "dn [\-\-cached | [\-\-] " "name ..." ]
 List the provider's entries or copy the named entries into the current
-directory. The open ... tree takes precedence over the first matching
-provider on UNPATH. Use \fBdn --cached\fR to list the local checkout offline.
-In Bash, press Tab after dn to see those cached names.
+directory. Use
+.B dn \-\-cached
+to list the local checkout offline. See
+.BR dn (1).
 .TP
-.BI "up [" "name ...]"
-Send local entries back to the same provider. With no names, update paths
-that already exist in the provider. Give names to publish new entries.
-.PP
-The default transfers use rsync, skip .git and ... at every level, and
-keep files missing from the source. Names are entries in the current
-directory. Use \fB--\fR before a name that starts with a hyphen.
+.BI "up [\-\-] [" "name ..." ]
+Update existing provider paths or name the entries to publish. See
+.BR up (1).
 .TP
 .BI "@ [" "command [arg ...]" "]"
 Run a command from PATH in the selected provider directory. The default
@@ -186,11 +288,11 @@ Create an editable Git-backed provider, using the remote's default branch
 when no branch is given. Put the checkout path on UNPATH. The working
 files live in dir and Git metadata lives in the un state directory.
 .PP
-For Git providers, downloads, listings, and uploads fetch and fast-forward
-before copying. up commits updates to tracked paths in the current
-directory, adds new paths when they are named, and pushes to the branch.
-Running up inside the checkout publishes edits made there. Git uses your
-usual identity and remote credentials.
+With the default backend, downloads, listings, and uploads fetch and
+fast-forward managed checkouts.
+.B up
+commits the selected changes and pushes to the upstream branch. Git uses
+your usual identity and remote credentials.
 .TP
 .BI "export " "repo ref dir"
 Export a branch, tag, or commit from a Git repository or managed checkout into a new
@@ -205,10 +307,24 @@ invocations. An empty path skips provider path lookup.
 Print Bash completion code for un and dn, and the @ cd function. Load with
 .BR "source <(un completion)" .
 .TP
-.BI "install-man [" "manpath-dir" ]
-Install this page under man1 in the first writable directory in MANPATH.
-With no MANPATH entries, use $XDG_DATA_HOME/man or ~/.local/share/man.
-An explicit directory overrides MANPATH.
+.BI "install\-man [" "manpath-dir" ]
+Install
+.BR un (1),
+.BR dn (1),
+and
+.BR up (1)
+in the
+.B man1
+subdirectory of the first writable directory in
+.BR MANPATH .
+With no entries in
+.BR MANPATH ,
+use
+.B $XDG_DATA_HOME/man
+or
+.BR ~/.local/share/man .
+An explicit directory overrides
+.BR MANPATH .
 .SH ENVIRONMENT
 .TP
 .B UNPATH
@@ -220,15 +336,35 @@ when changing directories.
 .B UNROOT
 Root from which provider-relative paths are measured.
 .TP
+.B PATH
+Search path for extensions and the programs used by built-in commands.
+.TP
+.B XDG_CONFIG_HOME
+Absolute directory for the saved provider path in
+.BR un/path .
+The default is
+.BR ~/.config .
+.TP
 .B XDG_STATE_HOME
 Absolute directory for external Git metadata under un/providers.
 The default is ~/.local/state.
+.TP
+.B XDG_DATA_HOME
+Absolute base directory for the default manual installation location,
+.BR man/man1 .
+The default is
+.BR ~/.local/share .
+.TP
+.B MANPATH
+Colon-separated manual directories considered by
+.BR "un install\-man" .
 .TP
 .B UN_SYNC
 Executable to use in place of the default sync. It receives the action
 (list, dn, or up), the absolute local directory, the absolute provider
 directory, and any entry names as separate arguments. For list, print one
 name per line. For up with no names, update previously provided entries.
+The backend controls its own storage, sync, and history.
 .SH EXAMPLES
 .nf
 un new work
@@ -250,11 +386,192 @@ Use two editable branches as alternative providers.
 un clone "$HOME/src/world.git" main stable
 un clone "$HOME/src/world.git" next next
 export UNROOT="$PWD/work" UNPATH="$PWD/stable:$PWD/next"
-un -C work/doc providers
-un -C work/doc open stable
-un -C work/doc switch next
+un \-C work/doc providers
+un \-C work/doc open stable
+un \-C work/doc switch next
 .fi
+.SH SEE ALSO
+.BR dn (1),
+.BR up (1),
+.BR git (1),
+.BR rsync (1)
 '''
+
+DN_MAN = r'''.TH DN 1
+.SH NAME
+dn \- list or copy entries from a provider directory
+.SH SYNOPSIS
+.B dn
+.RB [ \-\- ]
+.RI [ name " ...]"
+.br
+.B dn \-\-cached
+.br
+.B dn
+.B \-h | \-\-help
+.br
+.B un
+.RB [ \-C
+.IR dir ]
+.B dn
+.RI [ argument " ...]"
+.SH DESCRIPTION
+With no names,
+.B dn
+lists available entries in the selected provider, one per line.
+With names, it copies the specified files or directories into the current
+directory.
+.PP
+Use names of entries directly inside the provider directory.
+A directory operand copies the entire directory tree.
+The default backend uses
+.BR rsync (1).
+Copies skip
+.B .git
+and
+.B ...
+at every level, may overwrite matching local files, and keep local
+entries absent from the provider.
+.PP
+The default backend fetches and fast-forwards managed Git checkouts
+before listing or copying. Use
+.B \-\-cached
+to list the checkout offline.
+.SH OPTIONS
+.TP
+.B \-\-cached
+List entries from the local provider tree. With the default backend,
+skip the Git fetch and fast-forward.
+.TP
+.B \-\-
+Treat all remaining arguments as names, including names beginning with a hyphen.
+.TP
+.BR \-h ", " \-\-help
+Print usage and examples.
+.SH PROVIDER SELECTION
+The open
+.B ...
+symlink takes precedence, followed by the current directory if it is
+inside a managed checkout, then the first matching provider in
+.BR UNPATH .
+Use
+.B un providers
+to find matching roots and
+.B un open
+or
+.B un switch
+to select one. See
+.BR un (1)
+for
+.B UNROOT
+and the
+.B UN_SYNC
+backend override. A custom backend receives the same
+.B list
+action for both ordinary and cached listings.
+.SH EXAMPLES
+.nf
+dn                     # List available entries
+dn README lib          # Copy a file and a directory
+dn \-\- \-notes           # Copy a file named \-notes
+dn \-\-cached            # List the local checkout offline
+.fi
+.PP
+In Bash, load completion with
+.BR "source <(un completion)" .
+Press Tab after
+.B dn
+to complete names from the local provider tree.
+.SH SEE ALSO
+.BR un (1),
+.BR up (1),
+.BR rsync (1)
+'''
+
+UP_MAN = r'''.TH UP 1
+.SH NAME
+up \- publish local entries to a provider directory
+.SH SYNOPSIS
+.B up
+.RB [ \-\- ]
+.RI [ name " ...]"
+.br
+.B up
+.B \-h | \-\-help
+.br
+.B un
+.RB [ \-C
+.IR dir ]
+.B up
+.RI [ argument " ...]"
+.SH DESCRIPTION
+With no names,
+.B up
+copies updates to paths that already exist in the selected provider.
+With names, it publishes the specified files or directories, including
+new entries. Use names of entries directly inside the current directory.
+A directory operand copies the entire directory tree.
+.PP
+The default backend uses
+.BR rsync (1)
+to copy files, skipping
+.B .git
+and
+.B ...
+at every level. A copy can overwrite matching provider files and keeps
+provider files absent from the source.
+.SH OPTIONS
+.TP
+.B \-\-
+Treat all remaining arguments as names, including names beginning with a hyphen.
+.TP
+.BR \-h ", " \-\-help
+Print usage and examples.
+.SH PROVIDER SELECTION
+The open
+.B ...
+symlink takes precedence, followed by the current directory if it is
+inside a managed checkout, then the first matching provider in
+.BR UNPATH .
+Use
+.B un providers
+to find matching roots and
+.B un open
+or
+.B un switch
+to select one. See
+.BR un (1)
+for
+.B UNROOT
+and the
+.B UN_SYNC
+backend override.
+.SH GIT PROVIDERS
+The default backend fetches and fast-forwards the checkout, commits the
+selected changes, and pushes to the upstream branch using your Git
+identity and credentials. Without names, only tracked paths in the
+selected directory are eligible.
+.PP
+Run
+.B up
+inside the checkout to publish edits made there. This also commits
+deletions of tracked paths within the selected scope.
+Resolve diverged branches or overlapping edits before retrying.
+A rejected push leaves the commit in the checkout.
+.SH EXAMPLES
+.nf
+up                     # Update existing paths
+up README lib          # Publish a file and a directory
+up \-\- \-notes           # Publish a file named \-notes
+.fi
+.SH SEE ALSO
+.BR un (1),
+.BR dn (1),
+.BR git (1),
+.BR rsync (1)
+'''
+
+MAN_PAGES = {"un.1": UN_MAN, "dn.1": DN_MAN, "up.1": UP_MAN}
 
 
 def user_dir(variable, fallback):
@@ -573,8 +890,7 @@ def git_transfer(provider, action, local, high, names):
 
 def transfer(command, args):
     if args in (["-h"], ["--help"]):
-        print(TRANSFER_HELP[command])
-        print("Uses the open ... tree or the first matching provider. Set providers with un path.")
+        print(TRANSFER_HELP[command], end="")
         return 0
     cached = command == "dn" and args == ["--cached"]
     if cached:
@@ -582,7 +898,7 @@ def transfer(command, args):
     elif args[:1] == ["--"]:
         args = args[1:]
     elif any(name.startswith("-") for name in args):
-        print(TRANSFER_HELP[command], file=sys.stderr)
+        print(TRANSFER_HELP[command], end="", file=sys.stderr)
         return 2
     # Bash may append a slash when a completion is already a local directory.
     args = [name.rstrip("/") for name in args]
@@ -668,14 +984,24 @@ def install_man(destination):
     else:
         places = [Path(destination)]
     for place in places:
-        page = place / "man1/un.1"
+        directory = place / "man1"
+        pages = {directory / name: contents for name, contents in MAN_PAGES.items()}
         try:
-            write_file(page, MAN)
+            directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".un-", dir=directory) as temp:
+                draft = Path(temp)
+                for page, contents in pages.items():
+                    if page.is_dir() and not page.is_symlink():
+                        raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), page)
+                    (draft / page.name).write_text(contents, encoding="utf-8")
+                for page in pages:
+                    (draft / page.name).replace(page)
         except OSError:
             if destination is not None:
                 raise
         else:
-            print(page)
+            for page in pages:
+                print(page)
             return
     raise ValueError("no writable MANPATH directory")
 
