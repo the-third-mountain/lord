@@ -5,7 +5,7 @@ runner=${0##*/}
 case "$runner" in
     law) effort=none ;;
     lawd) effort=low ;;
-    lord) effort=medium ;;
+    lord|edn) effort=medium ;;
     lorde|lordey|lordy) effort=high ;;
     lordjesus) effort=xhigh ;;
     lordhavemercy) effort=xhigh ;;
