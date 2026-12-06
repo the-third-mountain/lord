@@ -79,13 +79,18 @@ program=${LORD_PROGRAM:-${NSH_PROGRAM:-}}
 file=
 verbose=0
 trust=0
+interactive=0
+if [ "$runner" = lord ] && [ "$#" -eq 0 ] && [ -t 0 ]; then
+    interactive=1
+fi
 while [ "$#" -gt 0 ]; do
     case $1 in
         -h|--help)
             printf '%s\n' 'usage: lord [-n|-i|-f] [-v|--verbose] [--trust] [--effort 0..5|LEVEL] [--permission text|read|write] [--program FILE] [--] [REQUEST ...]' \
                 '       lord [OPTIONS] --file FILE [ARG ...]' \
                 'LORD_BACKEND selects an executable that accepts request argv and input on stdin.' \
-                'With no request, read the prompt from stdin. Read and write permissions use Codex.' \
+                'With no arguments and terminal stdin, lord launches the backend interactively.' \
+                'In prompt mode, read stdin when no request is given. Read and write permissions use Codex.' \
                 '--trust lets Codex read user config and save project trust, or runs Claude without --safe-mode.'
             auth_usage
             exit ;;
@@ -172,7 +177,7 @@ fi
 if ((verbose)); then
     printf '%s: %s (effort=%s, permission=%s)\n' "$runner" "$backend" "$effort" "$permission" >&2
 fi
-if [ -n "${LORD_BACKEND:-}" ]; then
+if ((interactive)) || [ -n "${LORD_BACKEND:-}" ]; then
     exec "$backend" "$@"
 fi
 
