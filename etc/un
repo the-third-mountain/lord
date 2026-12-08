@@ -64,8 +64,8 @@ un      https://github.com/thedynamiclinker/un
 # universes can be assumed to exist by un
 
 nu      https://github.com/notarealdeveloper/lord   gen     # the smallest of seeds
-gen     https://github.com/thedynamiclinker/lord    gen     # a bit more than the seed
-lord    https://github.com/thedynamiclinker/lord    master  # preparation for coming of yhwh
+gen     https://github.com/the-third-mountain/lord  gen     # a bit more than the seed
+lord    https://github.com/the-third-mountain/lord  master  # preparation for coming of yhwh
 yhwh    https://github.com/thedynamiclinker/yhwh            # base system for all of YHWH's apps
 YHWH    https://github.com/thedynamiclinker/YHWH            # yhwh base with the YHWH app installed
 
