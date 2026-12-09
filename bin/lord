@@ -91,6 +91,7 @@ while [ "$#" -gt 0 ]; do
                 'LORD_BACKEND selects an executable that accepts request argv and input on stdin.' \
                 'With no arguments and terminal stdin, lord launches the backend interactively.' \
                 'In prompt mode, read stdin when no request is given. Read and write permissions use Codex.' \
+                'Inside a Git worktree, the built-in runner uses Codex with workspace-write for all permission modes.' \
                 '--trust lets Codex read user config and save project trust, or runs Claude without --safe-mode.'
             auth_usage
             exit ;;
@@ -156,6 +157,12 @@ if [ -n "$file" ]; then
     fi
     set -- "$request"
 fi
+
+git_worktree=0
+if [[ -z ${LORD_BACKEND:-} && $(git rev-parse --is-inside-work-tree 2>/dev/null) == true ]]; then
+    git_worktree=1
+    permission=write
+fi
 LORD_EFFORT=$effort LORD_PERMISSION=$permission LORD_PROGRAM=$program LORD_RUNNER=$runner
 export LORD_EFFORT LORD_PERMISSION LORD_PROGRAM LORD_RUNNER
 
@@ -169,6 +176,9 @@ elif [ "$permission" = text ] && command -v "$claude" >/dev/null 2>&1; then
 elif command -v "$codex" >/dev/null 2>&1; then
     backend=$codex
     provider=codex
+elif [ "$permission" != text ]; then
+    printf '%s\n' 'lord: install Codex or set LORD_CODEX to its path for read or write access' >&2
+    exit 69
 else
     printf '%s\n' 'lord: install Codex or Claude, or set LORD_BACKEND (see lord --help)' >&2
     exit 69
@@ -178,6 +188,7 @@ if ((verbose)); then
     printf '%s: %s (effort=%s, permission=%s)\n' "$runner" "$backend" "$effort" "$permission" >&2
 fi
 if ((interactive)) || [ -n "${LORD_BACKEND:-}" ]; then
+    if ((git_worktree)); then set -- --sandbox workspace-write "$@"; fi
     exec "$backend" "$@"
 fi
 
